@@ -1,0 +1,1843 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>DOT 재고관리</title>
+<meta name="theme-color" content="#4f46e5" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-title" content="DOT" />
+<meta name="mobile-web-app-capable" content="yes" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='14'%20fill='%234f46e5'/%3E%3Ccircle%20cx='32'%20cy='32'%20r='21'%20fill='none'%20stroke='%23fff'%20stroke-width='7'%20stroke-dasharray='112%2020'%20transform='rotate(-83%2032%2032)'/%3E%3Ccircle%20cx='32'%20cy='32'%20r='6'%20fill='%23fff'/%3E%3C/svg%3E" />
+<style>:root {
+  --primary: #4f46e5;
+  --primary-soft: #eef2ff;
+  --ink: #171a2b;
+  --ink-sub: #6b7280;
+  --bg: #f4f5fa;
+  --card: #ffffff;
+  --line: #e5e7eb;
+  --danger: #dc2626;
+  --danger-soft: #fef2f2;
+  --warn: #d97706;
+  --warn-soft: #fffbeb;
+  --ok: #15803d;
+  --ok-soft: #ecfdf5;
+  --pay: #6d28d9;
+  --r: 14px;
+  --header-h: clamp(58px, 10vh, 92px);
+  --pad: 14px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic",
+    "Apple SD Gothic Neo", Roboto, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+#app { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+/* ---------------- 상단 바 (세로의 약 1/10) ---------------- */
+.appbar {
+  height: var(--header-h);
+  flex: 0 0 var(--header-h);
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--pad) 0 18px;
+  padding-top: env(safe-area-inset-top, 0px);
+  position: relative;
+  z-index: 20;
+}
+.appbar-titles { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.appbar-eyebrow {
+  font-size: 11px; letter-spacing: .08em; color: var(--primary);
+  font-weight: 800; text-transform: uppercase;
+}
+.appbar-title {
+  margin: 0; font-size: clamp(17px, 2.6vh, 24px); font-weight: 800; letter-spacing: -.01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.menu-btn {
+  width: 44px; height: 44px; border-radius: 12px; flex-shrink: 0;
+  border: 1px solid var(--line); background: var(--card);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 4px; cursor: pointer;
+}
+.menu-btn span { display: block; width: 18px; height: 2px; border-radius: 2px; background: var(--ink); }
+
+/* ---------------- 메뉴 서랍 ---------------- */
+.drawer-scrim {
+  position: fixed; inset: 0; background: rgba(16,18,32,.45);
+  opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 40;
+}
+.drawer-scrim.open { opacity: 1; pointer-events: auto; }
+.drawer {
+  position: fixed; top: 0; right: 0; height: 100%;
+  width: min(300px, 82vw); background: var(--card);
+  transform: translateX(100%); transition: transform .22s ease;
+  z-index: 41; display: flex; flex-direction: column;
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) 14px 18px;
+  box-shadow: -8px 0 30px rgba(0,0,0,.12);
+}
+.drawer.open { transform: translateX(0); }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; padding: 0 6px; }
+.drawer-head strong { font-size: 15px; }
+.drawer-close { border: none; background: none; font-size: 22px; cursor: pointer; color: var(--ink-sub); line-height: 1; }
+.drawer-item {
+  display: flex; align-items: center; gap: 12px; width: 100%;
+  padding: 14px 12px; border: none; background: none; border-radius: 12px;
+  font-size: 15px; color: var(--ink); cursor: pointer; text-align: left; font-family: inherit;
+}
+.drawer-item .di-icon { width: 26px; text-align: center; font-size: 17px; }
+.drawer-item.active { background: var(--primary-soft); color: var(--primary); font-weight: 800; }
+.drawer-foot { margin-top: auto; font-size: 11px; color: var(--ink-sub); padding: 0 8px; line-height: 1.6; }
+
+/* ---------------- 본문 ---------------- */
+.screen { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; position: relative; }
+.screen-inner { padding: var(--pad) var(--pad) 96px; }
+
+.empty {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 10px;
+}
+.empty-mark {
+  width: 60px; height: 60px; border-radius: 50%; border: 3px dashed var(--line);
+  display: flex; align-items: center; justify-content: center; color: var(--ink-sub);
+}
+/* 26px 이면 (54-26)/2 = 14 로 딱 떨어져서, 배율 1인 화면에서도 반픽셀 흐림 없이 정확히 가운데 온다 */
+.empty-mark svg { display: block; width: 26px; height: 26px; }
+.empty-text { font-size: 15px; color: var(--ink-sub); font-weight: 600; }
+.empty-hint { font-size: 13px; color: #9aa1ad; }
+
+.card { background: var(--card); border-radius: var(--r); border: 1px solid var(--line); padding: 14px; }
+.stack { display: flex; flex-direction: column; gap: 10px; }
+.muted { color: var(--ink-sub); font-size: 12px; }
+.row-between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
+.badge { display: inline-block; font-size: 10px; font-weight: 800; padding: 3px 7px; border-radius: 999px; background: var(--primary-soft); color: var(--primary); }
+.badge-danger { background: var(--danger-soft); color: var(--danger); }
+.badge-warn { background: var(--warn-soft); color: var(--warn); }
+.badge-ok { background: var(--ok-soft); color: var(--ok); }
+.t-danger { color: var(--danger); font-weight: 700; }
+.t-warn { color: var(--warn); font-weight: 700; }
+
+/* 버튼 */
+button { font-family: inherit; }
+.btn { border-radius: 11px; padding: 12px 16px; font-size: 14px; font-weight: 700; cursor: pointer; border: 1px solid transparent; }
+.btn-primary { background: var(--primary); color: #fff; }
+.btn-outline { background: var(--card); color: var(--ink); border-color: var(--line); }
+.btn-pay { background: var(--pay); color: #fff; }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-block { width: 100%; }
+.btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--card); cursor: pointer; font-weight: 600; }
+.btn-sm.danger { color: var(--danger); border-color: #fecaca; }
+.btn:disabled, .btn-sm:disabled { opacity: .5; cursor: not-allowed; }
+
+/* 폼 */
+.label { display: block; font-size: 12px; font-weight: 700; color: var(--ink-sub); margin: 14px 0 5px; }
+.input {
+  width: 100%; border: 1px solid var(--line); border-radius: 10px;
+  padding: 11px 12px; font-size: 15px; background: #fbfbfd; color: var(--ink); font-family: inherit;
+}
+.input:focus { outline: 2px solid var(--primary-soft); border-color: var(--primary); }
+.seg { display: flex; border: 1px solid var(--line); border-radius: 11px; overflow: hidden; }
+.seg button { flex: 1; border: none; background: var(--card); padding: 11px 8px; font-size: 13px; color: var(--ink-sub); cursor: pointer; }
+.seg button.on { background: var(--primary); color: #fff; font-weight: 800; }
+.seg button:disabled { color: #c7ccd6; cursor: not-allowed; }
+
+/* FAB */
+.fab {
+  position: fixed; right: 20px; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+  width: 58px; height: 58px; border-radius: 50%; border: none;
+  background: var(--primary); color: #fff; font-size: 27px; cursor: pointer;
+  box-shadow: 0 8px 22px rgba(79,70,229,.42); z-index: 15;
+  display: flex; align-items: center; justify-content: center;
+}
+.fab-2 { right: 90px; background: var(--card); color: var(--primary); border: 1.5px solid var(--primary); font-size: 20px; box-shadow: 0 4px 14px rgba(0,0,0,.1); }
+
+/* 모달 */
+.modal-scrim { position: fixed; inset: 0; background: rgba(16,18,32,.5); z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.modal {
+  background: var(--card); width: 100%; max-width: 560px; border-radius: 20px 20px 0 0;
+  padding: 20px 18px calc(env(safe-area-inset-bottom, 0px) + 20px);
+  max-height: 90vh; overflow-y: auto; animation: rise .2s ease-out;
+}
+@keyframes rise { from { transform: translateY(20px); opacity: .5 } to { transform: translateY(0); opacity: 1 } }
+.modal h3 { margin: 0 0 4px; font-size: 17px; }
+.modal-sub { margin: 0 0 8px; font-size: 13px; color: var(--ink-sub); }
+.modal-actions { display: flex; gap: 8px; margin-top: 18px; }
+.modal-actions .btn { flex: 1; }
+.photo-prev { width: 96px; height: 96px; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); margin-top: 8px; }
+
+/* 토스트 */
+.toasts { position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); display: flex; flex-direction: column; align-items: center; gap: 7px; z-index: 90; pointer-events: none; }
+.toast { background: rgba(23,26,43,.94); color: #fff; padding: 10px 17px; border-radius: 999px; font-size: 13px; max-width: 88%; text-align: center; opacity: 0; transform: translateY(8px); transition: .2s; }
+.toast.show { opacity: 1; transform: none; }
+.toast.err { background: rgba(185,28,28,.95); }
+.toast.ok { background: rgba(21,128,61,.95); }
+
+/* ---------------- DOT 관리 ---------------- */
+.dot-card { display: flex; gap: 12px; align-items: center; }
+.dot-thumb { width: 62px; height: 62px; flex-shrink: 0; border-radius: 10px; border: 1px solid var(--line); background: #fff; }
+.dot-body { flex: 1; min-width: 0; }
+.dot-name { font-weight: 800; font-size: 14px; }
+.dot-actions { display: flex; flex-direction: column; gap: 6px; flex-shrink: 0; }
+.dot-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--ink-sub); letter-spacing: .06em; }
+
+.dot-preview { text-align: center; padding: 8px 0; }
+.dot-preview img { width: 200px; max-width: 62vw; border: 1px solid var(--line); border-radius: 12px; }
+
+/* ---------------- 물건 관리 ---------------- */
+.prod-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.prod-thumb { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; border: 1px solid var(--line); background: #fff; display: flex; align-items: center; justify-content: center; font-size: 21px; }
+.batch { background: #fafbfd; border: 1px solid var(--line); border-radius: 11px; padding: 10px; font-size: 12px; }
+.batch + .batch { margin-top: 7px; }
+.batch-top { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 3px; }
+
+/* ---------------- 계산대 ---------------- */
+.till { display: flex; flex-direction: column; gap: 12px; }
+.till-table { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
+.till-head, .till-row { display: grid; grid-template-columns: 1.55fr .8fr 1.15fr .5fr 1.4fr; gap: 5px; align-items: center; padding: 11px 9px; font-size: 12px; }
+.till-head > span:last-child, .till-row > span:last-child { white-space: nowrap; text-align: right; }
+.till-head > span:nth-child(2), .till-row > span:nth-child(2) { white-space: nowrap; }
+.till-head { background: #eceefb; color: #4b5060; font-weight: 800; }
+.till-row + .till-row, .till-head + .till-row { border-top: 1px solid var(--line); }
+.till-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stepper { display: flex; align-items: center; gap: 7px; justify-content: center; }
+.step { width: 23px; height: 23px; border-radius: 50%; border: none; color: #fff; font-size: 15px; line-height: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+.step.minus { background: var(--danger); }
+.step.plus { background: #2563eb; }
+.x-btn { border: none; background: none; color: var(--ink-sub); cursor: pointer; font-size: 14px; margin-left: 2px; padding: 0 2px; }
+.till-sum { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; }
+.sum-row { display: flex; justify-content: space-between; padding: 4px 0; font-size: 14px; }
+.sum-total { font-size: 21px; font-weight: 800; border-top: 1px dashed var(--line); margin-top: 7px; padding-top: 9px; }
+.sum-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+.scan-video { width: 100%; aspect-ratio: 3/4; max-height: 56vh; object-fit: cover; border-radius: 14px; background: #000; }
+.scan-msg { text-align: center; font-size: 13px; color: var(--ink-sub); min-height: 20px; margin: 10px 0; }
+.pick-row { display: flex; justify-content: space-between; gap: 8px; padding: 11px; border: 1px solid var(--line); border-radius: 11px; cursor: pointer; font-size: 13px; }
+.pick-row:active { background: #f3f4f8; }
+
+/* ---------------- 기기 추가 ---------------- */
+.sync-state { display: flex; align-items: center; gap: 9px; font-size: 13px; font-weight: 700; }
+.dot-led { width: 9px; height: 9px; border-radius: 50%; background: #cbd0da; }
+.dot-led.on { background: var(--ok); }
+.dot-led.err { background: var(--danger); }
+.device-row { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); font-size: 13px; }
+.note { background: var(--warn-soft); border: 1px solid #fde68a; color: #92400e; border-radius: 11px; padding: 11px 13px; font-size: 12.5px; line-height: 1.65; }
+
+/* ---------------- 노트북/데스크톱 ---------------- */
+@media (min-width: 860px) {
+  :root { --header-h: clamp(56px, 8vh, 74px); --pad: 22px; }
+  .screen-inner { max-width: 1180px; margin: 0 auto; padding: 26px 26px 110px; }
+  .appbar { padding-left: 28px; padding-right: 22px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; align-items: start; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; align-items: start; }
+  .till { display: grid; grid-template-columns: 1.9fr 1fr; gap: 18px; align-items: start; }
+  .till-head, .till-row { font-size: 14px; padding: 14px 14px; }
+  .dot-thumb { width: 76px; height: 76px; }
+  .modal-scrim { align-items: center; }
+  .modal { border-radius: 18px; max-width: 620px; max-height: 86vh; }
+  .fab { right: 34px; bottom: 34px; }
+  .fab-2 { right: 104px; }
+  .scan-video { aspect-ratio: 4/3; max-height: 48vh; }
+}
+</style>
+</head>
+<body>
+
+<div id="app">
+  <header class="appbar">
+    <div class="appbar-titles">
+      <span class="appbar-eyebrow" id="barEyebrow">재고 입고</span>
+      <h1 class="appbar-title" id="barTitle">DOT 관리</h1>
+    </div>
+    <button class="menu-btn" id="menuBtn" aria-label="메뉴 열기">
+      <span></span><span></span><span></span>
+    </button>
+  </header>
+
+  <main class="screen" id="screen"></main>
+</div>
+
+<div class="drawer-scrim" id="drawerScrim"></div>
+<aside class="drawer" id="drawer">
+  <div class="drawer-head">
+    <strong>메뉴</strong>
+    <button class="drawer-close" id="drawerClose" aria-label="메뉴 닫기">×</button>
+  </div>
+  <button class="drawer-item" data-tab="dot"><span class="di-icon">◎</span>DOT 관리</button>
+  <button class="drawer-item" data-tab="products"><span class="di-icon">▤</span>물건 관리</button>
+  <button class="drawer-item" data-tab="till"><span class="di-icon">▣</span>구매 및 판매</button>
+  <button class="drawer-item" data-tab="devices"><span class="di-icon">⇄</span>기기 추가</button>
+  <div class="drawer-foot">
+    DOT — Data On Things<br />
+    이 앱에서만 읽을 수 있는 전용 코드를 만들어 붙이고, 카메라로 찍어 계산합니다.
+  </div>
+</aside>
+
+<div id="modalRoot"></div>
+<div class="toasts" id="toasts"></div>
+
+<script>/* =====================================================================
+ * DOT — Data On Things
+ * 이 앱 전용 시각 코드 규격 (QR / 바코드와 호환되지 않는 독자 규격)
+ *
+ * [코드 구조]  바깥에서 안쪽으로
+ *   1.00 ~ 0.84 R : 로케이터 링 (검은 원환)
+ *                   각도 0° 자리에 노치(흰 틈)가 있어 회전 방향을 알려준다
+ *   0.84 ~ 0.755R : 흰 여백
+ *   0.755~ 0.605R : 데이터 링 2
+ *   0.57 ~ 0.42 R : 데이터 링 1
+ *   0.385~ 0.235R : 데이터 링 0
+ *   0.16 R ~ 0    : 중심 점
+ *
+ *   각 데이터 링은 24섹터, 한 칸이 1비트(검정=1, 흰색=0) → 24 x 3 = 72비트
+ *     비트 0~31  : 32비트 상품 ID
+ *     비트 32~39 : CRC-8 검사값
+ *     비트 40~71 : ID 복제본 (오류 검출용)
+ *
+ * [인식 원리]
+ *   1. 적응형 이진화(실패 시 Otsu 전역 이진화) → 연결 성분 분석으로
+ *      "속이 빈 둥근 덩어리"를 찾는다
+ *   2. 2차 모멘트로 타원을 정합해 기울어짐/찌그러짐을 보정한다
+ *   3. 로케이터 링의 밝기 프로파일에서 노치를 찾아 회전량을 측정한다
+ *   4. 코드 자체의 잉크/종이 밝기로 임계값을 정하고 72칸을 읽어 CRC 검증
+ * ===================================================================== */
+(function (global) {
+  "use strict";
+
+  const SECTORS = 24;
+  const RING_COUNT = 3;
+  const TOTAL_CELLS = SECTORS * RING_COUNT; // 72
+  const DELTA = (Math.PI * 2) / SECTORS;
+
+  const GEO = {
+    locatorOut: 1.0,
+    locatorIn: 0.84,
+    notchHalfAngle: DELTA * 0.7, // 노치 전체 폭 = 21°
+    gapSample: 0.8,
+    rings: [
+      { in: 0.235, out: 0.385 },
+      { in: 0.42, out: 0.57 },
+      { in: 0.605, out: 0.755 },
+    ],
+    centerDot: 0.16,
+  };
+
+  // 균일 원환의 표준편차 / R
+  const MOMENT_K = Math.sqrt((1 + GEO.locatorIn * GEO.locatorIn) / 4);
+  const NOTCH_STEPS_EXPECTED = ((GEO.notchHalfAngle * 2) / (Math.PI * 2)) * 216;
+
+  // ---------------------------------------------------------------
+  // CRC-8 및 비트 변환
+  // ---------------------------------------------------------------
+  function crc8(bytes) {
+    let crc = 0;
+    for (let i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i];
+      for (let b = 0; b < 8; b++) crc = crc & 0x80 ? ((crc << 1) ^ 0x07) & 0xff : (crc << 1) & 0xff;
+    }
+    return crc;
+  }
+
+  const MAGIC = 0xd0; // 고정 서명값 — 우연한 오검출을 막는다
+
+  function idToBits(id) {
+    id = id >>> 0;
+    const bytes = [(id >>> 24) & 0xff, (id >>> 16) & 0xff, (id >>> 8) & 0xff, id & 0xff];
+    const crc = crc8(bytes);
+    const bits = new Uint8Array(TOTAL_CELLS);
+    for (let i = 0; i < 32; i++) bits[i] = (id >>> (31 - i)) & 1;
+    for (let i = 0; i < 8; i++) bits[32 + i] = (crc >>> (7 - i)) & 1;
+    for (let i = 0; i < 8; i++) bits[40 + i] = (MAGIC >>> (7 - i)) & 1;
+    for (let i = 0; i < 24; i++) bits[48 + i] = bits[i]; // ID 상위 24비트 복제본
+    return bits;
+  }
+
+  function bitsToId(bits) {
+    // 서명값 확인 (가장 싸고 강력한 1차 관문). 1비트 오류까지는 허용
+    let magic = 0;
+    for (let i = 0; i < 8; i++) magic = (magic << 1) | bits[40 + i];
+    let diff = magic ^ MAGIC, bitErrors = 0;
+    while (diff) { bitErrors += diff & 1; diff >>= 1; }
+    if (bitErrors > 1) return null;
+
+    // 흑백 비율 확인 — 전부 검거나 전부 흰 영역을 걸러낸다
+    let ones = 0;
+    for (let i = 0; i < TOTAL_CELLS; i++) ones += bits[i];
+    if (ones < 10 || ones > TOTAL_CELLS - 10) return null;
+
+    let id = 0;
+    for (let i = 0; i < 32; i++) id = ((id << 1) | bits[i]) >>> 0;
+    let crc = 0;
+    for (let i = 0; i < 8; i++) crc = (crc << 1) | bits[32 + i];
+    const bytes = [(id >>> 24) & 0xff, (id >>> 16) & 0xff, (id >>> 8) & 0xff, id & 0xff];
+    if (crc8(bytes) !== crc) return null;
+
+    let match = 0;
+    for (let i = 0; i < 24; i++) if (bits[48 + i] === bits[i]) match++;
+    if (match < 21) return null;
+    return id >>> 0;
+  }
+
+  const cellIndex = (sector, ring) => sector * RING_COUNT + ring;
+
+  function randomId() {
+    if (global.crypto && global.crypto.getRandomValues) {
+      const a = new Uint32Array(1);
+      global.crypto.getRandomValues(a);
+      return a[0] >>> 0;
+    }
+    return Math.floor(Math.random() * 0xffffffff) >>> 0;
+  }
+  const idToHex = (id) => (id >>> 0).toString(16).toUpperCase().padStart(8, "0");
+  function hexToId(hex) {
+    const v = parseInt(String(hex).replace(/[^0-9a-fA-F]/g, ""), 16);
+    return Number.isNaN(v) ? null : v >>> 0;
+  }
+
+  // ---------------------------------------------------------------
+  // 인코더
+  // ---------------------------------------------------------------
+  function render(ctx, id, size, opts) {
+    opts = opts || {};
+    const ink = opts.ink || "#101322";
+    const bg = opts.bg || "#ffffff";
+    const quiet = opts.quiet != null ? opts.quiet : 0.1;
+    const bits = idToBits(id);
+    const cx = size / 2, cy = size / 2;
+    const R = (size / 2) * (1 - quiet);
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, size, size);
+    ctx.fillStyle = ink;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * GEO.locatorOut, GEO.notchHalfAngle, Math.PI * 2 - GEO.notchHalfAngle);
+    ctx.arc(cx, cy, R * GEO.locatorIn, Math.PI * 2 - GEO.notchHalfAngle, GEO.notchHalfAngle, true);
+    ctx.closePath();
+    ctx.fill();
+
+    const pad = DELTA * 0.07;
+    for (let s = 0; s < SECTORS; s++) {
+      for (let r = 0; r < RING_COUNT; r++) {
+        if (!bits[cellIndex(s, r)]) continue;
+        const ring = GEO.rings[r];
+        ctx.beginPath();
+        ctx.arc(cx, cy, R * ring.out, s * DELTA + pad, (s + 1) * DELTA - pad);
+        ctx.arc(cx, cy, R * ring.in, (s + 1) * DELTA - pad, s * DELTA + pad, true);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, R * GEO.centerDot, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  function toDataURL(id, size, opts) {
+    size = size || 320;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    render(canvas.getContext("2d"), id, size, opts);
+    return canvas.toDataURL("image/png");
+  }
+
+  // ---------------------------------------------------------------
+  // 이진화
+  // ---------------------------------------------------------------
+  function adaptiveBinarize(gray, W, H) {
+    const IW = W + 1;
+    const integral = new Float64Array(IW * (H + 1));
+    for (let y = 0; y < H; y++) {
+      let rowSum = 0;
+      for (let x = 0; x < W; x++) {
+        rowSum += gray[y * W + x];
+        integral[(y + 1) * IW + (x + 1)] = integral[y * IW + (x + 1)] + rowSum;
+      }
+    }
+    const bin = new Uint8Array(W * H);
+    const half = Math.max(5, Math.floor(Math.min(W, H) / 14));
+    for (let y = 0; y < H; y++) {
+      const y0 = Math.max(0, y - half), y1 = Math.min(H - 1, y + half);
+      for (let x = 0; x < W; x++) {
+        const x0 = Math.max(0, x - half), x1 = Math.min(W - 1, x + half);
+        const area = (x1 - x0 + 1) * (y1 - y0 + 1);
+        const sum =
+          integral[(y1 + 1) * IW + (x1 + 1)] - integral[y0 * IW + (x1 + 1)] -
+          integral[(y1 + 1) * IW + x0] + integral[y0 * IW + x0];
+        const mean = sum / area;
+        bin[y * W + x] = gray[y * W + x] < mean - Math.max(3, mean * 0.06) ? 1 : 0;
+      }
+    }
+    return bin;
+  }
+
+  function otsuBinarize(gray, W, H) {
+    const hist = new Float64Array(256);
+    for (let i = 0; i < gray.length; i++) hist[gray[i]]++;
+    const total = gray.length;
+    let sum = 0;
+    for (let t = 0; t < 256; t++) sum += t * hist[t];
+    let sumB = 0, wB = 0, best = 0, thr = 128;
+    for (let t = 0; t < 256; t++) {
+      wB += hist[t];
+      if (!wB) continue;
+      const wF = total - wB;
+      if (!wF) break;
+      sumB += t * hist[t];
+      const mB = sumB / wB, mF = (sum - sumB) / wF;
+      const between = wB * wF * (mB - mF) * (mB - mF);
+      if (between > best) { best = between; thr = t; }
+    }
+    const bin = new Uint8Array(W * H);
+    for (let i = 0; i < gray.length; i++) bin[i] = gray[i] < thr ? 1 : 0;
+    return bin;
+  }
+
+  // ---------------------------------------------------------------
+  // 샘플링 도우미
+  // ---------------------------------------------------------------
+  function sampleGray(gray, W, H, x, y) {
+    if (!(x >= 0 && y >= 0 && x < W - 1 && y < H - 1)) return -1;
+    const x0 = x | 0, y0 = y | 0;
+    const fx = x - x0, fy = y - y0;
+    const i = y0 * W + x0;
+    return (
+      gray[i] * (1 - fx) * (1 - fy) + gray[i + 1] * fx * (1 - fy) +
+      gray[i + W] * (1 - fx) * fy + gray[i + W + 1] * fx * fy
+    );
+  }
+
+  function mapPoint(c, M, r, a) {
+    const u = r * Math.cos(a), v = r * Math.sin(a);
+    return [c.x + M[0] * u + M[1] * v, c.y + M[2] * u + M[3] * v];
+  }
+
+  function median(arr) {
+    const s = Array.prototype.slice.call(arr).sort((a, b) => a - b);
+    return s[s.length >> 1];
+  }
+
+  // 로케이터 링의 밝기 프로파일에서 노치를 찾는다 (흐림/노이즈에 강함)
+  function analyzeLocator(gray, W, H, c, M) {
+    const STEPS = 216;
+    const prof = new Float32Array(STEPS);
+    for (let i = 0; i < STEPS; i++) {
+      const a = (i / STEPS) * Math.PI * 2;
+      let sum = 0, n = 0;
+      for (const rf of [0.875, 0.92, 0.965]) {
+        const p = mapPoint(c, M, rf, a);
+        const v = sampleGray(gray, W, H, p[0], p[1]);
+        if (v >= 0) { sum += v; n++; }
+      }
+      if (!n) return null;
+      prof[i] = sum / n;
+    }
+
+    // 원형 이동평균 (노치 폭만큼)
+    const wlen = Math.max(3, Math.round(NOTCH_STEPS_EXPECTED));
+    let bestIdx = 0, bestAvg = -1;
+    for (let i = 0; i < STEPS; i++) {
+      let sum = 0;
+      for (let k = 0; k < wlen; k++) sum += prof[(i + k) % STEPS];
+      const avg = sum / wlen;
+      if (avg > bestAvg) { bestAvg = avg; bestIdx = i; }
+    }
+
+    const inkLevel = median(prof); // 링 대부분은 잉크(어두움)
+    if (bestAvg - inkLevel < 22) return null; // 노치가 충분히 밝지 않음
+
+    const centerIdx = (bestIdx + (wlen - 1) / 2) % STEPS;
+    return { angle: (centerIdx / STEPS) * Math.PI * 2, inkLevel };
+  }
+
+  function readCell(gray, W, H, c, M, theta, sector, ring, thr) {
+    const g = GEO.rings[ring];
+    let sum = 0, n = 0;
+    for (const rf of [0.28, 0.5, 0.72]) {
+      const r = g.in + (g.out - g.in) * rf;
+      for (const af of [-0.26, 0, 0.26]) {
+        const a = theta + (sector + 0.5 + af) * DELTA;
+        const p = mapPoint(c, M, r, a);
+        const v = sampleGray(gray, W, H, p[0], p[1]);
+        if (v >= 0) { sum += v; n++; }
+      }
+    }
+    if (!n) return 0;
+    return sum / n < thr ? 1 : 0;
+  }
+
+  function tryDecodeAt(gray, W, H, c, M, theta, thr) {
+    const bits = new Uint8Array(TOTAL_CELLS);
+    for (let s = 0; s < SECTORS; s++)
+      for (let r = 0; r < RING_COUNT; r++)
+        bits[cellIndex(s, r)] = readCell(gray, W, H, c, M, theta, s, r, thr);
+    return bitsToId(bits);
+  }
+
+  function decodeCandidate(gray, W, H, c, M, dbg) {
+    // 여백 링(종이 밝기) 측정 — 속이 비어 있는지도 함께 확인
+    const paperSamples = [];
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      for (const rf of [GEO.gapSample - 0.015, GEO.gapSample + 0.015]) {
+        const p = mapPoint(c, M, rf, a);
+        const v = sampleGray(gray, W, H, p[0], p[1]);
+        if (v >= 0) paperSamples.push(v);
+      }
+    }
+    if (paperSamples.length < 20) { if (dbg) dbg.stage = "paper"; return null; }
+    const paperLevel = median(paperSamples);
+
+    const loc = analyzeLocator(gray, W, H, c, M);
+    if (!loc) { if (dbg) dbg.stage = "notch"; return null; }
+
+    const contrast = paperLevel - loc.inkLevel;
+    if (contrast < 25) { if (dbg) dbg.stage = "contrast"; return null; }
+
+    // 코드 자체의 잉크/종이 밝기 중간값을 임계값으로 사용
+    const thr = loc.inkLevel + contrast * 0.5;
+    if (dbg) { dbg.paperLevel = paperLevel; dbg.inkLevel = loc.inkLevel; dbg.thr = thr; }
+
+    for (const d of [0, 0.12, -0.12, 0.25, -0.25, 0.4, -0.4]) {
+      for (const tf of [0.5, 0.38, 0.62]) {
+        const id = tryDecodeAt(gray, W, H, c, M, loc.angle + d * DELTA, loc.inkLevel + contrast * tf);
+        if (id != null) return id;
+      }
+    }
+    if (dbg) dbg.stage = "crc";
+    return null;
+  }
+
+  function findCandidates(bin, W, H) {
+    const labels = new Int32Array(W * H).fill(-1);
+    const queue = new Int32Array(W * H);
+    const minSide = 26;
+    const candidates = [];
+
+    for (let start = 0; start < W * H; start++) {
+      if (!bin[start] || labels[start] !== -1) continue;
+      let qh = 0, qt = 0;
+      queue[qt++] = start;
+      labels[start] = start;
+      let minX = W, maxX = -1, minY = H, maxY = -1, area = 0;
+      let sx = 0, sy = 0, sxx = 0, syy = 0, sxy = 0;
+      while (qh < qt) {
+        const p = queue[qh++];
+        const px = p % W, py = (p / W) | 0;
+        area++;
+        sx += px; sy += py; sxx += px * px; syy += py * py; sxy += px * py;
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+        if (px > 0 && bin[p - 1] && labels[p - 1] === -1) { labels[p - 1] = start; queue[qt++] = p - 1; }
+        if (px < W - 1 && bin[p + 1] && labels[p + 1] === -1) { labels[p + 1] = start; queue[qt++] = p + 1; }
+        if (py > 0 && bin[p - W] && labels[p - W] === -1) { labels[p - W] = start; queue[qt++] = p - W; }
+        if (py < H - 1 && bin[p + W] && labels[p + W] === -1) { labels[p + W] = start; queue[qt++] = p + W; }
+      }
+      const w = maxX - minX + 1, h = maxY - minY + 1;
+      if (w < minSide || h < minSide) continue;
+      const ratio = w / h;
+      if (ratio < 0.45 || ratio > 2.2) continue;
+      const fill = area / (w * h);
+      if (fill < 0.05 || fill > 0.85) continue;
+
+      const mx = sx / area, my = sy / area;
+      const cxx = sxx / area - mx * mx;
+      const cyy = syy / area - my * my;
+      const cxy = sxy / area - mx * my;
+      const tr = cxx + cyy;
+      const det = cxx * cyy - cxy * cxy;
+      const disc = Math.sqrt(Math.max(0, (tr * tr) / 4 - det));
+      const l1 = tr / 2 + disc, l2 = tr / 2 - disc;
+      if (l2 <= 0.5) continue;
+
+      let e1x, e1y;
+      if (Math.abs(cxy) > 1e-6) { e1x = l1 - cyy; e1y = cxy; }
+      else { e1x = cxx >= cyy ? 1 : 0; e1y = cxx >= cyy ? 0 : 1; }
+      const n1 = Math.hypot(e1x, e1y) || 1;
+      e1x /= n1; e1y /= n1;
+      const e2x = -e1y, e2y = e1x;
+
+      const a = Math.sqrt(l1) / MOMENT_K;
+      const b = Math.sqrt(l2) / MOMENT_K;
+      let M = [e1x * a, e2x * b, e1y * a, e2y * b];
+      if (M[0] * M[3] - M[1] * M[2] < 0) M = [e1x * a, -e2x * b, e1y * a, -e2y * b];
+
+      candidates.push({
+        c: { x: minX + w / 2, y: minY + h / 2 },
+        M, area,
+        Malt: [w / 2, 0, 0, h / 2],
+      });
+    }
+    candidates.sort((p, q) => q.area - p.area);
+    return candidates;
+  }
+
+  function toGray(imageData, maxDim) {
+    const srcW = imageData.width, srcH = imageData.height, data = imageData.data;
+    const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+    const W = Math.max(1, Math.round(srcW * scale));
+    const H = Math.max(1, Math.round(srcH * scale));
+    const gray = new Uint8ClampedArray(W * H);
+    for (let y = 0; y < H; y++) {
+      const sy = Math.min(srcH - 1, Math.round(y / scale));
+      for (let x = 0; x < W; x++) {
+        const sx = Math.min(srcW - 1, Math.round(x / scale));
+        const o = (sy * srcW + sx) * 4;
+        gray[y * W + x] = (data[o] * 299 + data[o + 1] * 587 + data[o + 2] * 114) / 1000;
+      }
+    }
+    return { gray, W, H };
+  }
+
+  function runPass(gray, bin, W, H, dbgOut) {
+    const candidates = findCandidates(bin, W, H);
+    if (dbgOut) dbgOut.candidates = (dbgOut.candidates || 0) + candidates.length;
+    candidates.slice(0, 10).forEach(() => {});
+    for (let ci = 0; ci < Math.min(candidates.length, 10); ci++) {
+      const cand = candidates[ci];
+      const dbg = dbgOut ? {} : null;
+      // 노치·흐림으로 인한 타원 정합 오차를 보정하기 위해 크기를 미세 조정하며 시도
+      const variants = [cand.M];
+      if (ci < 4) {
+        variants.push(scaleM(cand.M, 0.96), scaleM(cand.M, 1.04), scaleM(cand.M, 0.92));
+      }
+      variants.push(cand.Malt);
+      let id = null;
+      for (const M of variants) {
+        id = decodeCandidate(gray, W, H, cand.c, M, dbg);
+        if (id != null) break;
+      }
+      if (dbgOut) dbgOut.tries.push({ area: cand.area, stage: id != null ? "ok" : dbg.stage });
+      if (id != null) return id;
+    }
+    return null;
+  }
+
+  const scaleM = (M, k) => [M[0] * k, M[1] * k, M[2] * k, M[3] * k];
+
+  function decode(imageData, opts) {
+    opts = opts || {};
+    const { gray, W, H } = toGray(imageData, opts.maxDim || 900);
+    let id = runPass(gray, adaptiveBinarize(gray, W, H), W, H);
+    if (id != null) return id;
+    return runPass(gray, otsuBinarize(gray, W, H), W, H);
+  }
+
+  function debugDecode(imageData, opts) {
+    opts = opts || {};
+    const { gray, W, H } = toGray(imageData, opts.maxDim || 900);
+    const report = { W, H, candidates: 0, tries: [] };
+    let id = runPass(gray, adaptiveBinarize(gray, W, H), W, H, report);
+    if (id == null) { report.pass2 = true; id = runPass(gray, otsuBinarize(gray, W, H), W, H, report); }
+    report.id = id;
+    return report;
+  }
+
+  global.DOTCodec = {
+    SECTORS, RING_COUNT, TOTAL_CELLS, GEO,
+    idToBits, bitsToId, render, toDataURL, decode, debugDecode,
+    randomId, idToHex, hexToId, crc8,
+  };
+})(typeof window !== "undefined" ? window : globalThis);
+</script>
+<script>/* =====================================================================
+ * DOT 재고관리 — 앱 로직
+ * 탭: DOT 관리 / 물건 관리 / 구매 및 판매 / 기기 추가
+ * ===================================================================== */
+(function () {
+  "use strict";
+
+  // ------------------------------------------------------------------
+  // 저장소 (localStorage 사용 불가 환경에서도 메모리로 동작)
+  // ------------------------------------------------------------------
+  const KEY = "dotapp_v2";
+  let memoryOnly = false;
+  const mem = {};
+
+  const storage = {
+    get(k) {
+      try { return localStorage.getItem(k); }
+      catch (e) { memoryOnly = true; return mem[k] != null ? mem[k] : null; }
+    },
+    set(k, v) {
+      mem[k] = v;
+      try { localStorage.setItem(k, v); }
+      catch (e) { memoryOnly = true; }
+    },
+  };
+
+  const now = () => Date.now();
+  const uid = (p) => (p ? p + "_" : "") +
+    Math.random().toString(36).slice(2, 10) + now().toString(36);
+
+  function blankState() {
+    return {
+      deviceId: uid("dev"),
+      deviceName: /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent) ? "휴대폰" : "노트북",
+      products: {}, batches: {}, sales: {},
+      // 계산대 장바구니도 기기 간에 공유한다 (폰으로 찍으면 노트북 화면에 바로 뜨도록)
+      cart: { items: [], updatedAt: 0, by: "" },
+      sync: { url: "", key: "", storeCode: "", auto: true, lastSync: 0 },
+      devices: {},
+    };
+  }
+
+  let S = blankState();
+
+  function load() {
+    const raw = storage.get(KEY);
+    if (!raw) return;
+    try {
+      const p = JSON.parse(raw);
+      S = Object.assign(blankState(), p);
+      S.sync = Object.assign(blankState().sync, p.sync || {});
+      S.products = p.products || {};
+      S.batches = p.batches || {};
+      S.sales = p.sales || {};
+      S.devices = p.devices || {};
+      S.cart = p.cart && Array.isArray(p.cart.items) ? p.cart : { items: [], updatedAt: 0, by: "" };
+    } catch (e) {
+      console.error("저장된 데이터를 읽지 못했습니다.", e);
+    }
+  }
+
+  let saveTimer = null;
+  function save(triggerSync) {
+    if (saveTimer) clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => {
+      try { storage.set(KEY, JSON.stringify(S)); }
+      catch (e) { toast("저장 공간이 부족합니다. 사진 크기를 줄여주세요.", "err"); }
+    }, 80);
+    if (triggerSync !== false) scheduleSync();
+  }
+
+  // ------------------------------------------------------------------
+  // 병합 — 기기 간 동기화의 핵심
+  //   레코드별로 updatedAt이 더 최신인 쪽을 채택한다.
+  //   판매 기록은 추가만 되므로 충돌이 없고, 재고는 판매 기록에서 계산한다.
+  // ------------------------------------------------------------------
+  function mergeMaps(a, b) {
+    const out = {};
+    const keys = new Set(Object.keys(a || {}).concat(Object.keys(b || {})));
+    keys.forEach((k) => {
+      const x = (a || {})[k], y = (b || {})[k];
+      if (!x) out[k] = y;
+      else if (!y) out[k] = x;
+      else out[k] = (y.updatedAt || 0) > (x.updatedAt || 0) ? y : x;
+    });
+    return out;
+  }
+
+  function mergePayload(local, remote) {
+    const lc = local.cart || { items: [], updatedAt: 0 };
+    const rc = remote.cart || { items: [], updatedAt: 0 };
+    return {
+      products: mergeMaps(local.products, remote.products),
+      batches: mergeMaps(local.batches, remote.batches),
+      sales: Object.assign({}, remote.sales || {}, local.sales || {}),
+      devices: mergeMaps(local.devices, remote.devices),
+      // 장바구니는 매장에 하나뿐이므로 더 최근에 바뀐 쪽을 따른다
+      cart: (rc.updatedAt || 0) > (lc.updatedAt || 0) ? rc : lc,
+    };
+  }
+
+  // ------------------------------------------------------------------
+  // 조회 도우미
+  // ------------------------------------------------------------------
+  const liveProducts = () => Object.values(S.products).filter((p) => !p.deleted)
+    .sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  const liveBatches = () => Object.values(S.batches).filter((b) => !b.deleted);
+  const productOf = (b) => S.products[b.productId];
+
+  function soldQty(batchId) {
+    let n = 0;
+    Object.values(S.sales).forEach((s) => {
+      (s.items || []).forEach((it) => { if (it.batchId === batchId) n += it.qty; });
+    });
+    return n;
+  }
+  const remainingOf = (b) => Math.max(0, (b.qtyIn || 0) - soldQty(b.id));
+  const stockOf = (productId) => liveBatches()
+    .filter((b) => b.productId === productId)
+    .reduce((s, b) => s + remainingOf(b), 0);
+
+  const batchesOf = (productId) => liveBatches()
+    .filter((b) => b.productId === productId)
+    .sort((a, b) => (a.expiryDate || "9999").localeCompare(b.expiryDate || "9999"));
+
+  const batchByDot = (dotId) => liveBatches().find((b) => b.dotId === (dotId >>> 0));
+
+  function activeDiscount(b, dateStr) {
+    if (!b || !b.discountRate) return 0;
+    dateStr = dateStr || todayStr();
+    if (b.discountStart && dateStr < b.discountStart) return 0;
+    if (b.discountEnd && dateStr > b.discountEnd) return 0;
+    return b.discountRate;
+  }
+
+  // ------------------------------------------------------------------
+  // 포맷 유틸
+  // ------------------------------------------------------------------
+  const won = (n) => (Number(n) || 0).toLocaleString("ko-KR") + "원";
+  function todayStr(d) {
+    d = d || new Date();
+    return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  }
+  function daysUntil(s) {
+    if (!s) return null;
+    return Math.round((new Date(s + "T00:00:00") - new Date(todayStr() + "T00:00:00")) / 86400000);
+  }
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g,
+    (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function resizeImage(file, maxDim, quality) {
+    maxDim = maxDim || 420; quality = quality || 0.8;
+    return new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onerror = () => rej(new Error("파일을 읽지 못했습니다."));
+      fr.onload = () => {
+        const img = new Image();
+        img.onerror = () => rej(new Error("이미지를 불러오지 못했습니다."));
+        img.onload = () => {
+          let { width: w, height: h } = img;
+          if (w > h && w > maxDim) { h = Math.round((h * maxDim) / w); w = maxDim; }
+          else if (h > maxDim) { w = Math.round((w * maxDim) / h); h = maxDim; }
+          const c = document.createElement("canvas");
+          c.width = w; c.height = h;
+          const cx = c.getContext("2d");
+          cx.fillStyle = "#fff"; cx.fillRect(0, 0, w, h);
+          cx.drawImage(img, 0, 0, w, h);
+          res(c.toDataURL("image/jpeg", quality));
+        };
+        img.src = fr.result;
+      };
+      fr.readAsDataURL(file);
+    });
+  }
+
+  // ------------------------------------------------------------------
+  // 토스트 / 모달
+  // ------------------------------------------------------------------
+  function toast(msg, kind) {
+    const root = document.getElementById("toasts");
+    const el = document.createElement("div");
+    el.className = "toast " + (kind || "");
+    el.textContent = msg;
+    root.appendChild(el);
+    requestAnimationFrame(() => el.classList.add("show"));
+    setTimeout(() => { el.classList.remove("show"); setTimeout(() => el.remove(), 250); }, 2400);
+  }
+  window.__toast = toast;
+
+  function openModal(html, opts) {
+    const root = document.getElementById("modalRoot");
+    root.innerHTML = '<div class="modal-scrim" id="scrim"><div class="modal">' + html + "</div></div>";
+    document.getElementById("scrim").addEventListener("click", (e) => {
+      if (e.target.id === "scrim" && !(opts && opts.locked)) closeModal();
+    });
+  }
+  function closeModal() {
+    stopScanner();
+    document.getElementById("modalRoot").innerHTML = "";
+  }
+
+  // ------------------------------------------------------------------
+  // 라우팅 / 서랍 메뉴
+  // ------------------------------------------------------------------
+  const TABS = {
+    dot: { title: "DOT 관리", eyebrow: "재고 입고", icon: "◎" },
+    products: { title: "물건 관리", eyebrow: "상품·할인", icon: "▤" },
+    till: { title: "구매 및 판매", eyebrow: "셀프 계산대", icon: "▣" },
+    devices: { title: "기기 추가", eyebrow: "동기화", icon: "⇄" },
+  };
+  let current = "dot";
+
+  function setDrawer(open) {
+    document.getElementById("drawer").classList.toggle("open", open);
+    document.getElementById("drawerScrim").classList.toggle("open", open);
+  }
+
+  function go(tab) {
+    current = tab;
+    closeModal();
+    setDrawer(false);
+    document.getElementById("barTitle").textContent = TABS[tab].title;
+    document.getElementById("barEyebrow").textContent = TABS[tab].eyebrow;
+    document.querySelectorAll(".drawer-item").forEach((b) =>
+      b.classList.toggle("active", b.dataset.tab === tab));
+    render();
+    // 계산대에 들어오면 확인 주기를 짧게 다시 잡는다
+    if (S.sync.auto && S.sync.url && S.sync.key && S.sync.storeCode) pollLoop();
+  }
+
+  function render() {
+    const el = document.getElementById("screen");
+    el.scrollTop = 0;
+    if (current === "dot") el.innerHTML = viewDot();
+    else if (current === "products") el.innerHTML = viewProducts();
+    else if (current === "till") el.innerHTML = viewTill();
+    else el.innerHTML = viewDevices();
+  }
+
+  // 빈 화면 아이콘 — 글꼴 문자를 쓰면 글꼴마다 중심이 미묘하게 어긋나므로
+  // 좌표를 직접 잡은 SVG로 그린다 (모두 12,12 를 중심으로 완전 대칭)
+  const ICONS = {
+    dot:
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.8"/>' +
+      '<circle cx="12" cy="12" r="3" fill="currentColor"/></svg>',
+    list:
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<path d="M4.6 8h14.8M4.6 12h14.8M4.6 16h14.8" fill="none" stroke="currentColor" ' +
+      'stroke-width="1.8" stroke-linecap="round"/></svg>',
+    till:
+      '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+      '<rect x="4.7" y="4.7" width="14.6" height="14.6" rx="2.6" fill="none" ' +
+      'stroke="currentColor" stroke-width="1.8"/>' +
+      '<rect x="9.4" y="9.4" width="5.2" height="5.2" rx="1" fill="currentColor"/></svg>',
+  };
+
+  function emptyBox(text, hint, icon) {
+    return '<div class="empty"><div class="empty-mark">' + (ICONS[icon] || ICONS.dot) + "</div>" +
+      '<div class="empty-text">' + esc(text) + "</div>" +
+      (hint ? '<div class="empty-hint">' + esc(hint) + "</div>" : "") + "</div>";
+  }
+
+  // ==================================================================
+  // 화면 1: DOT 관리
+  // ==================================================================
+  function viewDot() {
+    const list = liveBatches().sort((a, b) => b.createdAt - a.createdAt);
+    const fabs = '<button class="fab" data-act="add-dot" aria-label="DOT 추가">+</button>';
+    if (!list.length) {
+      return emptyBox("현재 등록된 상품이 없어요", "우측 아래 + 버튼으로 새 물건을 등록해 보세요") + fabs;
+    }
+    return '<div class="screen-inner"><div class="stack grid-2">' +
+      list.map(dotCard).join("") + "</div></div>" + fabs;
+  }
+
+  function dotCard(b) {
+    const p = productOf(b) || { name: "(삭제된 상품)", price: 0 };
+    const img = DOTCodec.toDataURL(b.dotId, 132);
+    const d = daysUntil(b.expiryDate);
+    let badge = "";
+    if (b.expiryDate) {
+      if (d < 0) badge = ' <span class="badge badge-danger">기한만료</span>';
+      else if (d <= 3) badge = ' <span class="badge badge-warn">D-' + d + "</span>";
+    }
+    const rem = remainingOf(b);
+    return '<div class="card dot-card">' +
+      '<img class="dot-thumb" src="' + img + '" alt="DOT 코드" />' +
+      '<div class="dot-body">' +
+        '<div class="dot-name">' + esc(p.name) + badge + "</div>" +
+        '<div class="muted">' + won(p.price) + " · 입고 " + esc(b.dateIn) +
+          (b.expiryDate ? " · 유효 " + esc(b.expiryDate) : "") + "</div>" +
+        '<div class="muted">재고 ' + rem + " / " + b.qtyIn + "</div>" +
+        '<div class="dot-code">' + DOTCodec.idToHex(b.dotId) + "</div>" +
+      "</div>" +
+      '<div class="dot-actions">' +
+        '<button class="btn-sm" data-act="print" data-id="' + b.id + '">인쇄</button>' +
+        '<button class="btn-sm danger" data-act="del-batch" data-id="' + b.id + '">삭제</button>' +
+      "</div></div>";
+  }
+
+  function openAddDot() {
+    const ps = liveProducts();
+    const has = ps.length > 0;
+    openModal(
+      "<h3>DOT 만들기</h3>" +
+      '<p class="modal-sub">물건이 가게에 들어올 때마다 DOT를 하나 만듭니다.</p>' +
+      '<div class="seg" id="seg">' +
+        '<button type="button" data-mode="existing"' + (has ? "" : " disabled") + ">기존 물건 재입고</button>" +
+        '<button type="button" data-mode="new">신규 물건 등록</button>' +
+      "</div>" +
+      '<div id="blkExisting" style="display:none">' +
+        '<label class="label">어떤 물건인가요?</label>' +
+        '<select class="input" id="pSel">' +
+          ps.map((p) => '<option value="' + p.id + '">' + esc(p.name) + " (" + won(p.price) + ")</option>").join("") +
+        "</select>" +
+      "</div>" +
+      '<div id="blkNew">' +
+        '<label class="label">상품명</label>' +
+        '<input class="input" id="pName" placeholder="예: 삼각김밥-참치마요" />' +
+        '<label class="label">사진 (선택)</label>' +
+        '<input class="input" type="file" accept="image/*" id="pPhoto" />' +
+        '<img id="pPrev" class="photo-prev" style="display:none" alt="" />' +
+        '<label class="label">가격 (원)</label>' +
+        '<input class="input" type="number" id="pPrice" min="0" placeholder="0" />' +
+      "</div>" +
+      '<label class="label">입고일</label><input class="input" type="date" id="fDateIn" value="' + todayStr() + '" />' +
+      '<label class="label">유효기한 (선택)</label><input class="input" type="date" id="fExpiry" />' +
+      '<label class="label">수량 (이 수량만큼 스티커를 인쇄합니다)</label><input class="input" type="number" id="fQty" min="1" value="1" />' +
+      '<div class="modal-actions">' +
+        '<button class="btn btn-outline" data-act="close">취소</button>' +
+        '<button class="btn btn-primary" data-act="save-dot">DOT 생성</button>' +
+      "</div>"
+    );
+
+    let mode = has ? "existing" : "new";
+    const seg = document.getElementById("seg");
+    const paint = () => {
+      seg.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.mode === mode));
+      document.getElementById("blkExisting").style.display = mode === "existing" ? "block" : "none";
+      document.getElementById("blkNew").style.display = mode === "new" ? "block" : "none";
+    };
+    seg.querySelectorAll("button").forEach((b) =>
+      b.addEventListener("click", () => { if (!b.disabled) { mode = b.dataset.mode; paint(); } }));
+    paint();
+
+    let photo = "";
+    document.getElementById("pPhoto").addEventListener("change", async (e) => {
+      const f = e.target.files[0];
+      if (!f) return;
+      try {
+        photo = await resizeImage(f);
+        const pv = document.getElementById("pPrev");
+        pv.src = photo; pv.style.display = "block";
+      } catch (err) { toast(err.message, "err"); }
+    });
+
+    document.getElementById("modalRoot").__save = () => {
+      const dateIn = document.getElementById("fDateIn").value || todayStr();
+      const expiry = document.getElementById("fExpiry").value || "";
+      const qty = Math.max(1, Number(document.getElementById("fQty").value) || 1);
+
+      let product;
+      if (mode === "existing") {
+        product = S.products[document.getElementById("pSel").value];
+        if (!product) return toast("물건을 선택해 주세요", "err");
+      } else {
+        const name = document.getElementById("pName").value.trim();
+        if (!name) return toast("상품명을 입력해 주세요", "err");
+        const price = Number(document.getElementById("pPrice").value) || 0;
+        product = { id: uid("p"), name, photo, price, updatedAt: now(), deleted: false };
+        S.products[product.id] = product;
+      }
+
+      // 매장 안에서 겹치지 않는 DOT 번호를 뽑는다
+      let dotId = DOTCodec.randomId();
+      let guard = 0;
+      while (batchByDot(dotId) && guard++ < 50) dotId = DOTCodec.randomId();
+
+      const batch = {
+        id: uid("b"), dotId: dotId >>> 0, productId: product.id,
+        dateIn, expiryDate: expiry, qtyIn: qty,
+        discountRate: 0, discountStart: "", discountEnd: "",
+        createdAt: now(), updatedAt: now(), deleted: false,
+      };
+      S.batches[batch.id] = batch;
+      save();
+      closeModal();
+      showDotResult(batch);
+      render();
+    };
+  }
+
+  function showDotResult(b) {
+    const p = productOf(b);
+    openModal(
+      "<h3>DOT가 만들어졌어요</h3>" +
+      '<div class="dot-preview"><img src="' + DOTCodec.toDataURL(b.dotId, 320) + '" alt="DOT 코드" />' +
+      "<div><strong>" + esc(p.name) + "</strong></div>" +
+      "<div>" + won(p.price) + "</div>" +
+      '<div class="dot-code">' + DOTCodec.idToHex(b.dotId) + "</div></div>" +
+      '<div class="modal-actions">' +
+        '<button class="btn btn-outline" data-act="close">닫기</button>' +
+        '<button class="btn btn-primary" data-act="print" data-id="' + b.id + '">' + b.qtyIn + "장 인쇄</button>" +
+      "</div>"
+    );
+  }
+
+  function printLabels(batch) {
+    const p = productOf(batch);
+    if (!p) return toast("상품 정보를 찾을 수 없습니다", "err");
+    const img = DOTCodec.toDataURL(batch.dotId, 420);
+    const one =
+      '<div class="lb"><img src="' + img + '" /><div class="nm">' + esc(p.name) + "</div>" +
+      '<div class="pr">' + won(p.price) + "</div>" +
+      (batch.expiryDate ? '<div class="ex">유효 ' + esc(batch.expiryDate) + "</div>" : "") +
+      '<div class="cd">' + DOTCodec.idToHex(batch.dotId) + "</div></div>";
+
+    const w = window.open("", "_blank", "width=720,height=820");
+    if (!w) return toast("팝업이 차단되었습니다. 팝업 허용 후 다시 눌러 주세요.", "err");
+    w.document.open();
+    w.document.write(
+      '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>DOT 스티커 - ' + esc(p.name) + "</title><style>" +
+      '*{box-sizing:border-box}body{font-family:-apple-system,"Malgun Gothic",sans-serif;margin:18px;background:#f2f3f7}' +
+      ".bar{display:flex;gap:8px;margin-bottom:16px}" +
+      ".bar button{padding:11px 18px;border:none;border-radius:9px;background:#4f46e5;color:#fff;font-size:14px;cursor:pointer}" +
+      ".sheet{display:grid;grid-template-columns:repeat(3,1fr);gap:9px}" +
+      ".lb{background:#fff;border:1px dashed #999;border-radius:7px;padding:9px;text-align:center;break-inside:avoid}" +
+      ".lb img{width:100%;max-width:150px;display:block;margin:0 auto}" +
+      ".nm{font-weight:800;font-size:13px;margin-top:5px}.pr{font-size:13px;color:#4f46e5;font-weight:800}" +
+      ".ex{font-size:11px;color:#b45309}.cd{font-size:9px;color:#9aa1ad;letter-spacing:.08em;font-family:monospace}" +
+      "@media print{.bar{display:none}body{margin:0;background:#fff}}" +
+      "</style></head><body>" +
+      '<div class="bar"><button onclick="window.print()">인쇄하기</button>' +
+      '<button onclick="window.close()">닫기</button></div>' +
+      '<div class="sheet">' + new Array(batch.qtyIn).fill(one).join("") + "</div></body></html>"
+    );
+    w.document.close();
+  }
+
+  // ==================================================================
+  // 화면 2: 물건 관리
+  // ==================================================================
+  function viewProducts() {
+    const ps = liveProducts();
+    if (!ps.length) return emptyBox("현재 등록된 상품이 없어요", "DOT 관리 탭에서 물건을 먼저 등록해 주세요", "list");
+    return '<div class="screen-inner">' +
+      '<input class="input" id="pq" placeholder="상품명 검색" style="margin-bottom:14px" />' +
+      '<div class="stack grid-2" id="plist">' + ps.map(productCard).join("") + "</div></div>";
+  }
+
+  function productCard(p) {
+    const bs = batchesOf(p.id);
+    return '<div class="card">' +
+      '<div class="prod-head">' +
+        (p.photo ? '<img class="prod-thumb" src="' + p.photo + '" alt="" />'
+                 : '<div class="prod-thumb">📦</div>') +
+        "<div><strong>" + esc(p.name) + "</strong>" +
+        '<div class="muted">' + won(p.price) + " · 총재고 " + stockOf(p.id) + "개</div></div>" +
+      "</div>" +
+      (bs.length ? bs.map(batchRow).join("") : '<div class="muted">입고 내역이 없습니다</div>') +
+      "</div>";
+  }
+
+  function batchRow(b) {
+    const d = daysUntil(b.expiryDate);
+    let cls = "";
+    if (b.expiryDate) { if (d < 0) cls = "t-danger"; else if (d <= 3) cls = "t-warn"; }
+    const act = activeDiscount(b);
+    return '<div class="batch">' +
+      '<div class="batch-top"><span class="' + cls + '">' +
+        (b.expiryDate ? "유효 " + esc(b.expiryDate) : "유효기한 없음") + "</span>" +
+        "<span>재고 " + remainingOf(b) + " / " + b.qtyIn + "</span></div>" +
+      '<div class="muted" style="margin-bottom:7px">입고 ' + esc(b.dateIn) + " · " +
+        (b.discountRate > 0
+          ? "할인 " + b.discountRate + "% (" + (b.discountStart || "제한없음") + " ~ " + (b.discountEnd || "제한없음") + ") " +
+            (act ? '<span class="badge badge-ok">진행중</span>' : '<span class="badge">예약</span>')
+          : "할인 없음") + "</div>" +
+      '<button class="btn-sm" data-act="discount" data-id="' + b.id + '">할인 설정</button> ' +
+      '<button class="btn-sm" data-act="edit-qty" data-id="' + b.id + '">수량 수정</button>' +
+      "</div>";
+  }
+
+  function openDiscount(b) {
+    const p = productOf(b);
+    openModal(
+      "<h3>할인 설정</h3><p class=\"modal-sub\">" + esc(p.name) + " · 입고 " + esc(b.dateIn) + "</p>" +
+      '<label class="label">할인율 (%)</label><input class="input" type="number" id="dRate" min="0" max="100" value="' + (b.discountRate || 0) + '" />' +
+      '<label class="label">할인 시작일</label><input class="input" type="date" id="dFrom" value="' + (b.discountStart || "") + '" />' +
+      '<label class="label">할인 종료일</label><input class="input" type="date" id="dTo" value="' + (b.discountEnd || "") + '" />' +
+      '<div class="modal-actions"><button class="btn btn-outline" data-act="close">취소</button>' +
+      '<button class="btn btn-primary" data-act="save-discount" data-id="' + b.id + '">저장</button></div>'
+    );
+  }
+
+  function openEditQty(b) {
+    const p = productOf(b);
+    openModal(
+      "<h3>입고 수량 수정</h3><p class=\"modal-sub\">" + esc(p.name) + " · 현재 재고 " + remainingOf(b) + "개</p>" +
+      '<label class="label">입고 수량</label><input class="input" type="number" id="qIn" min="0" value="' + b.qtyIn + '" />' +
+      '<div class="modal-actions"><button class="btn btn-outline" data-act="close">취소</button>' +
+      '<button class="btn btn-primary" data-act="save-qty" data-id="' + b.id + '">저장</button></div>'
+    );
+  }
+
+  // ==================================================================
+  // 화면 3: 구매 및 판매
+  // ==================================================================
+  const cartItems = () => S.cart.items;
+  function touchCart() {
+    S.cart.updatedAt = now();
+    S.cart.by = S.deviceId;
+    save();
+  }
+  const lineTotal = (it) => Math.round(it.unitPrice * (1 - it.discountRate / 100)) * it.qty;
+  const cartTotal = () => cartItems().reduce((s, i) => s + lineTotal(i), 0);
+  const cartQty = () => cartItems().reduce((s, i) => s + i.qty, 0);
+
+  function viewTill() {
+    const fabs =
+      '<button class="fab fab-2" data-act="pick" aria-label="직접 담기">🔍</button>' +
+      '<button class="fab" data-act="scan" aria-label="DOT 스캔">◎</button>';
+    const cart = cartItems();
+    if (!cart.length) {
+      return emptyBox("아직 구매 및 판매를 시작하지 않았어요",
+        "오른쪽 아래 ◎ 버튼으로 DOT를 찍어 담아 주세요", "till") + fabs;
+    }
+    const other = S.cart.by && S.cart.by !== S.deviceId ? S.devices[S.cart.by] : null;
+    return '<div class="screen-inner"><div class="till">' +
+      '<div class="till-table">' +
+        '<div class="till-head"><span>상품명</span><span>단가</span><span>수량</span><span>할인</span><span>금액</span></div>' +
+        cart.map(tillRow).join("") +
+      "</div>" +
+      '<div class="till-sum">' +
+        (other ? '<div class="badge badge-ok" style="margin-bottom:8px">' +
+          esc(other.name) + "에서 담는 중</div>" : "") +
+        '<div class="sum-row"><span>총수량</span><strong>' + cartQty() + "</strong></div>" +
+        '<div class="sum-row sum-total"><span>합계금액</span><strong>' + won(cartTotal()) + "</strong></div>" +
+        '<div class="sum-actions">' +
+          '<button class="btn btn-outline btn-block" data-act="clear">전체취소</button>' +
+          '<button class="btn btn-pay btn-block" data-act="pay">결제 하기</button>' +
+        "</div>" +
+      "</div></div></div>" + fabs;
+  }
+
+  function tillRow(it, i) {
+    return '<div class="till-row">' +
+      '<span class="till-name">' + esc(it.name) + "</span>" +
+      "<span>" + won(it.unitPrice) + "</span>" +
+      '<span class="stepper">' +
+        '<button class="step minus" data-act="dec" data-i="' + i + '">−</button>' +
+        "<span>" + it.qty + "</span>" +
+        '<button class="step plus" data-act="inc" data-i="' + i + '">+</button>' +
+      "</span>" +
+      "<span>" + (it.discountRate > 0 ? it.discountRate + "%" : "-") + "</span>" +
+      "<span>" + won(lineTotal(it)) +
+        '<button class="x-btn" data-act="rm" data-i="' + i + '">×</button></span>' +
+      "</div>";
+  }
+
+  function addToCart(batch) {
+    const p = productOf(batch);
+    if (!p) return { ok: false, msg: "상품 정보를 찾을 수 없습니다" };
+    const cart = cartItems();
+    const rem = remainingOf(batch);
+    const inCart = cart.filter((c) => c.batchId === batch.id).reduce((s, c) => s + c.qty, 0);
+    if (inCart + 1 > rem) return { ok: false, msg: p.name + " 재고가 부족합니다 (남은 수량 " + rem + ")" };
+    const found = cart.find((c) => c.batchId === batch.id);
+    if (found) found.qty++;
+    else cart.push({
+      batchId: batch.id, productId: p.id, name: p.name,
+      unitPrice: p.price, qty: 1, discountRate: activeDiscount(batch),
+    });
+    touchCart();
+    return { ok: true, msg: p.name + " 담았습니다" };
+  }
+
+  function doPay() {
+    if (!cartItems().length) return toast("담긴 상품이 없습니다", "err");
+    const sale = {
+      id: uid("s"), ts: now(), deviceId: S.deviceId,
+      items: cartItems().map((i) => Object.assign({}, i, { lineTotal: lineTotal(i) })),
+      total: cartTotal(), updatedAt: now(),
+    };
+    S.sales[sale.id] = sale;
+    S.cart.items = [];
+    touchCart();
+    toast("결제가 완료되었습니다", "ok");
+    render();
+  }
+
+  function openPick() {
+    const list = liveBatches().filter((b) => remainingOf(b) > 0 && productOf(b));
+    openModal(
+      "<h3>상품 직접 담기</h3>" +
+      '<p class="modal-sub">스티커가 손상되었을 때 사용하세요. 코드 8자리로도 찾을 수 있습니다.</p>' +
+      '<input class="input" id="pickq" placeholder="상품명 또는 코드(예: 3F9A2C71)" />' +
+      '<div class="stack" id="picklist" style="margin-top:10px;max-height:46vh;overflow-y:auto">' +
+        (list.length ? list.map(pickRow).join("") : '<div class="muted">담을 수 있는 재고가 없습니다</div>') +
+      "</div>" +
+      '<div class="modal-actions"><button class="btn btn-outline" data-act="close">닫기</button></div>'
+    );
+    document.getElementById("pickq").addEventListener("input", (e) => {
+      const q = e.target.value.trim().toUpperCase();
+      const f = list.filter((b) =>
+        productOf(b).name.toUpperCase().includes(q) || DOTCodec.idToHex(b.dotId).includes(q));
+      document.getElementById("picklist").innerHTML =
+        f.length ? f.map(pickRow).join("") : '<div class="muted">검색 결과가 없습니다</div>';
+    });
+  }
+  function pickRow(b) {
+    const p = productOf(b);
+    return '<div class="pick-row" data-act="pick-one" data-id="' + b.id + '">' +
+      "<span><strong>" + esc(p.name) + '</strong><br><span class="dot-code">' + DOTCodec.idToHex(b.dotId) + "</span></span>" +
+      "<span>" + won(p.price) + "<br>재고 " + remainingOf(b) + "</span></div>";
+  }
+
+  // ------------------------------------------------------------------
+  // 카메라 스캐너
+  // ------------------------------------------------------------------
+  let scanStream = null, scanRAF = null, scanCanvas = null, lastHit = { id: -1, t: 0 };
+
+  function openScanner() {
+    openModal(
+      "<h3>DOT 스캔</h3>" +
+      '<video id="scanV" class="scan-video" playsinline autoplay muted></video>' +
+      '<div class="scan-msg" id="scanMsg">DOT를 화면 가운데에 비춰 주세요</div>' +
+      '<div class="modal-actions"><button class="btn btn-outline btn-block" data-act="close">닫기</button></div>',
+      { locked: true }
+    );
+    startScanner();
+  }
+
+  async function startScanner() {
+    const v = document.getElementById("scanV");
+    const msg = document.getElementById("scanMsg");
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      msg.textContent = "이 환경에서는 카메라를 쓸 수 없습니다. 주소가 https 인지 확인해 주세요.";
+      return;
+    }
+    try {
+      scanStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 } },
+      });
+    } catch (e) {
+      msg.textContent = "카메라를 열지 못했습니다: " + e.message;
+      return;
+    }
+    v.srcObject = scanStream;
+    try { await v.play(); } catch (e) { /* 자동재생 차단 무시 */ }
+    scanCanvas = document.createElement("canvas");
+    tick();
+  }
+
+  function tick() {
+    const v = document.getElementById("scanV");
+    if (!v || !scanStream) return;
+    if (v.readyState >= 2 && v.videoWidth) {
+      const maxW = 720;
+      const sc = Math.min(1, maxW / v.videoWidth);
+      scanCanvas.width = Math.round(v.videoWidth * sc);
+      scanCanvas.height = Math.round(v.videoHeight * sc);
+      const cx = scanCanvas.getContext("2d", { willReadFrequently: true });
+      cx.drawImage(v, 0, 0, scanCanvas.width, scanCanvas.height);
+      try {
+        const id = DOTCodec.decode(cx.getImageData(0, 0, scanCanvas.width, scanCanvas.height));
+        if (id != null) onScan(id);
+      } catch (e) { /* 프레임 단위 오류는 무시하고 계속 */ }
+    }
+    scanRAF = requestAnimationFrame(tick);
+  }
+
+  function onScan(dotId) {
+    const t = now();
+    if (dotId === lastHit.id && t - lastHit.t < 1400) return;
+    lastHit = { id: dotId, t };
+    const msg = document.getElementById("scanMsg");
+    const b = batchByDot(dotId);
+    if (!b) { if (msg) msg.textContent = "등록되지 않은 DOT입니다 (" + DOTCodec.idToHex(dotId) + ")"; return; }
+    const r = addToCart(b);
+    if (msg) msg.textContent = r.msg;
+    if (r.ok && navigator.vibrate) navigator.vibrate(55);
+    if (current === "till") {
+      // 스캐너를 연 채로 뒤쪽 목록을 갱신
+      const keep = document.getElementById("modalRoot").innerHTML;
+      render();
+      document.getElementById("modalRoot").innerHTML = keep;
+    }
+  }
+
+  function stopScanner() {
+    if (scanRAF) cancelAnimationFrame(scanRAF);
+    scanRAF = null;
+    if (scanStream) { scanStream.getTracks().forEach((t) => t.stop()); scanStream = null; }
+  }
+
+  // ==================================================================
+  // 화면 4: 기기 추가 (동기화)
+  // ==================================================================
+  let syncTimer = null, syncing = false;
+
+  function viewDevices() {
+    const c = S.sync;
+    const configured = !!(c.url && c.key && c.storeCode);
+    const others = Object.values(S.devices).filter((d) => d.id !== S.deviceId)
+      .sort((a, b) => (b.lastSeen || 0) - (a.lastSeen || 0));
+
+    return '<div class="screen-inner"><div class="stack">' +
+      '<div class="card">' +
+        '<div class="row-between"><div class="sync-state">' +
+          '<span class="dot-led ' + (configured ? "on" : "") + '" id="led"></span>' +
+          "<span id=\"syncLabel\">" + (configured ? "연결됨" : "아직 연결되지 않음") + "</span>" +
+        "</div>" +
+        '<button class="btn-sm" data-act="sync-now"' + (configured ? "" : " disabled") + ">지금 동기화</button></div>" +
+        '<div class="muted" style="margin-top:8px">이 기기: <strong>' + esc(S.deviceName) + "</strong>" +
+        (c.lastSync ? " · 마지막 동기화 " + new Date(c.lastSync).toLocaleString("ko-KR") : "") + "</div>" +
+      "</div>" +
+
+      '<div class="card">' +
+        "<strong>연결된 기기</strong>" +
+        (others.length
+          ? others.map((d) => '<div class="device-row"><span>' + esc(d.name) + "</span>" +
+              '<span class="muted">' + (d.lastSeen ? new Date(d.lastSeen).toLocaleString("ko-KR") : "-") + "</span></div>").join("")
+          : '<div class="muted" style="margin-top:8px">아직 다른 기기가 없습니다. 아래 방법으로 연결해 주세요.</div>') +
+      "</div>" +
+
+      '<div class="note"><strong>같은 Wi-Fi로 연결하기 (추천, 인터넷·가입 필요 없음)</strong><br/>' +
+        "① 노트북에서 <b>DOT-서버-시작.bat</b> 더블클릭<br/>" +
+        "② 뜨는 검은 창에 적힌 주소(https://192.168...)를 확인<br/>" +
+        "③ 폰과 노트북 <b>둘 다</b> 그 주소를 브라우저로 열기 (경고가 뜨면 고급 → 이동)<br/>" +
+        "④ 아래 '서버 주소'에 같은 주소를 넣고 저장 — 매장 코드는 아무 이름이나, 두 기기에 똑같이만 넣으면 됩니다<br/>" +
+        "노트북에서 그 창을 꺼두면 동기화도 멈춥니다. 다시 켜면 이어집니다.</div>" +
+
+      '<div class="card">' +
+        "<strong>서버 설정</strong>" +
+        '<div class="muted" style="margin-top:6px">위에서 확인한 주소(또는 Supabase 등 인터넷 주소)를 넣으면 됩니다.</div>' +
+        '<label class="label">서버 주소</label>' +
+        '<input class="input" id="sUrl" placeholder="https://192.168.0.12:8787" value="' + esc(c.url) + '" />' +
+        '<label class="label">접속 키 (같은 Wi-Fi 방식은 아무 글자나 입력)</label>' +
+        '<input class="input" id="sKey" placeholder="local" value="' + esc(c.key) + '" />' +
+        '<label class="label">매장 코드 (원하는 이름 아무거나, 기기마다 동일하게)</label>' +
+        '<input class="input" id="sStore" placeholder="예: hong-mart-1" value="' + esc(c.storeCode) + '" />' +
+        '<label class="label">이 기기 이름</label>' +
+        '<input class="input" id="sName" value="' + esc(S.deviceName) + '" />' +
+        '<div class="modal-actions">' +
+          '<button class="btn btn-outline" data-act="copy-cfg">설정 복사</button>' +
+          '<button class="btn btn-primary" data-act="save-cfg">저장하고 연결</button>' +
+        "</div>" +
+        '<button class="btn btn-outline btn-block" data-act="paste-cfg" style="margin-top:8px">다른 기기에서 복사한 설정 붙여넣기</button>' +
+      "</div>" +
+
+      '<div class="note">블루투스로 폰과 노트북의 앱을 직접 연결하는 것은 웹 기술 제약으로 불가능합니다. ' +
+        "그래서 위 두 방법(같은 Wi-Fi 또는 인터넷) 중 하나로 자료를 맞추는 방식으로 만들었습니다.</div>" +
+
+      '<div class="card">' +
+        "<strong>백업</strong>" +
+        '<div class="muted" style="margin-top:6px">인터넷 없이 자료를 옮기거나 보관할 때 사용합니다.</div>' +
+        '<div class="modal-actions">' +
+          '<button class="btn btn-outline" data-act="export">파일로 내보내기</button>' +
+          '<button class="btn btn-outline" data-act="import">파일에서 가져오기</button>' +
+        "</div>" +
+      "</div>" +
+      "</div></div>";
+  }
+
+  function saveConfig() {
+    S.sync.url = document.getElementById("sUrl").value.trim().replace(/\/+$/, "");
+    S.sync.key = document.getElementById("sKey").value.trim();
+    S.sync.storeCode = document.getElementById("sStore").value.trim();
+    S.deviceName = document.getElementById("sName").value.trim() || S.deviceName;
+    save(false);
+    if (!S.sync.url || !S.sync.key || !S.sync.storeCode) {
+      toast("세 칸을 모두 채워 주세요", "err");
+      render();
+      return;
+    }
+    syncNow(true).then(() => pollLoop());
+  }
+
+  function headers() {
+    return {
+      "Content-Type": "application/json",
+      apikey: S.sync.key,
+      Authorization: "Bearer " + S.sync.key,
+    };
+  }
+
+  async function syncNow(loud) {
+    const c = S.sync;
+    if (!c.url || !c.key || !c.storeCode) { if (loud) toast("먼저 클라우드 설정을 저장해 주세요", "err"); return; }
+    if (syncing) return;
+    syncing = true;
+    const led = document.getElementById("led");
+    const label = document.getElementById("syncLabel");
+    if (label) label.textContent = "동기화 중...";
+
+    try {
+      // 1) 원격 자료 읽기
+      const url = c.url + "/rest/v1/dot_store?code=eq." + encodeURIComponent(c.storeCode) + "&select=payload";
+      const res = await fetch(url, { headers: headers() });
+      if (!res.ok) throw new Error("서버 응답 " + res.status + " — 주소와 키, 테이블 생성 여부를 확인해 주세요");
+      const rows = await res.json();
+      const remote = (rows && rows[0] && rows[0].payload) || { products: {}, batches: {}, sales: {}, devices: {} };
+
+      // 2) 병합
+      S.devices[S.deviceId] = { id: S.deviceId, name: S.deviceName, lastSeen: now(), updatedAt: now() };
+      const before = S.cart.updatedAt;
+      const merged = mergePayload(
+        { products: S.products, batches: S.batches, sales: S.sales, devices: S.devices, cart: S.cart },
+        remote);
+      S.products = merged.products;
+      S.batches = merged.batches;
+      S.sales = merged.sales;
+      S.devices = merged.devices;
+      S.cart = merged.cart;
+      const cartChanged = S.cart.updatedAt !== before;
+
+      // 3) 올리기
+      const up = await fetch(c.url + "/rest/v1/dot_store", {
+        method: "POST",
+        headers: Object.assign(headers(), { Prefer: "resolution=merge-duplicates,return=minimal" }),
+        body: JSON.stringify([{
+          code: c.storeCode,
+          payload: {
+            products: S.products, batches: S.batches, sales: S.sales,
+            devices: S.devices, cart: S.cart,
+          },
+          updated_at: new Date().toISOString(),
+        }]),
+      });
+      if (!up.ok) throw new Error("업로드 실패 " + up.status);
+
+      S.sync.lastSync = now();
+      save(false);
+      if (led) led.className = "dot-led on";
+      if (loud) toast("동기화 완료", "ok");
+      // 스캐너를 켜 둔 상태에서는 화면을 갈아엎지 않는다
+      if (!scanStream && (cartChanged || current !== "till")) render();
+    } catch (e) {
+      if (led) led.className = "dot-led err";
+      if (label) label.textContent = "연결 실패";
+      if (loud) toast(e.message, "err");
+      console.error(e);
+    } finally {
+      syncing = false;
+    }
+  }
+
+  function scheduleSync() {
+    const c = S.sync;
+    if (!c.auto || !c.url || !c.key || !c.storeCode) return;
+    if (syncTimer) clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => syncNow(false), 700);
+  }
+
+  // 계산 중일 때는 자주, 평소에는 드물게 서로 확인한다
+  let pollTimer = null;
+  function pollLoop() {
+    if (pollTimer) clearTimeout(pollTimer);
+    const fast = current === "till" || cartItems().length > 0;
+    pollTimer = setTimeout(async () => {
+      await syncNow(false);
+      pollLoop();
+    }, fast ? 4000 : 25000);
+  }
+
+  function exportBackup() {
+    const blob = new Blob([JSON.stringify({
+      products: S.products, batches: S.batches, sales: S.sales, exportedAt: new Date().toISOString(),
+    }, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "dot-backup-" + todayStr() + ".json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
+
+  function importBackup() {
+    const inp = document.createElement("input");
+    inp.type = "file"; inp.accept = "application/json,.json";
+    inp.addEventListener("change", () => {
+      const f = inp.files[0];
+      if (!f) return;
+      const fr = new FileReader();
+      fr.onload = () => {
+        try {
+          const d = JSON.parse(fr.result);
+          const m = mergePayload(
+            { products: S.products, batches: S.batches, sales: S.sales, devices: S.devices },
+            { products: d.products || {}, batches: d.batches || {}, sales: d.sales || {}, devices: {} });
+          S.products = m.products; S.batches = m.batches; S.sales = m.sales;
+          save();
+          toast("가져오기 완료", "ok");
+          render();
+        } catch (e) { toast("파일을 읽지 못했습니다", "err"); }
+      };
+      fr.readAsText(f);
+    });
+    inp.click();
+  }
+
+  function copyConfig() {
+    const c = { u: S.sync.url, k: S.sync.key, s: S.sync.storeCode };
+    const code = btoa(unescape(encodeURIComponent(JSON.stringify(c))));
+    const ta = document.createElement("textarea");
+    ta.value = code;
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); toast("설정 코드가 복사되었습니다", "ok"); }
+    catch (e) { toast("복사에 실패했습니다", "err"); }
+    if (navigator.clipboard) navigator.clipboard.writeText(code).catch(() => {});
+    ta.remove();
+  }
+
+  function pasteConfig() {
+    openModal(
+      "<h3>설정 붙여넣기</h3>" +
+      '<p class="modal-sub">다른 기기에서 "설정 복사"로 얻은 코드를 붙여넣어 주세요.</p>' +
+      '<textarea class="input" id="cfgIn" rows="4" placeholder="여기에 붙여넣기"></textarea>' +
+      '<div class="modal-actions"><button class="btn btn-outline" data-act="close">취소</button>' +
+      '<button class="btn btn-primary" data-act="apply-cfg">적용</button></div>'
+    );
+  }
+
+  // ==================================================================
+  // 이벤트 (위임 방식)
+  // ==================================================================
+  function handleAction(act, el) {
+    switch (act) {
+      case "close": closeModal(); break;
+      case "add-dot": openAddDot(); break;
+      case "save-dot": document.getElementById("modalRoot").__save(); break;
+      case "print": {
+        const b = S.batches[el.dataset.id];
+        if (b) printLabels(b);
+        break;
+      }
+      case "del-batch": {
+        const b = S.batches[el.dataset.id];
+        if (b && confirm("이 DOT를 삭제할까요? 이미 붙인 스티커는 인식되지 않습니다.")) {
+          b.deleted = true; b.updatedAt = now();
+          save(); render();
+        }
+        break;
+      }
+      case "discount": { const b = S.batches[el.dataset.id]; if (b) openDiscount(b); break; }
+      case "save-discount": {
+        const b = S.batches[el.dataset.id];
+        if (b) {
+          b.discountRate = Math.min(100, Math.max(0, Number(document.getElementById("dRate").value) || 0));
+          b.discountStart = document.getElementById("dFrom").value || "";
+          b.discountEnd = document.getElementById("dTo").value || "";
+          b.updatedAt = now();
+          save(); closeModal(); render(); toast("할인 정보를 저장했습니다", "ok");
+        }
+        break;
+      }
+      case "edit-qty": { const b = S.batches[el.dataset.id]; if (b) openEditQty(b); break; }
+      case "save-qty": {
+        const b = S.batches[el.dataset.id];
+        if (b) {
+          b.qtyIn = Math.max(0, Number(document.getElementById("qIn").value) || 0);
+          b.updatedAt = now();
+          save(); closeModal(); render(); toast("수량을 수정했습니다", "ok");
+        }
+        break;
+      }
+      case "scan": openScanner(); break;
+      case "pick": openPick(); break;
+      case "pick-one": {
+        const b = S.batches[el.dataset.id];
+        const r = addToCart(b);
+        toast(r.msg, r.ok ? "ok" : "err");
+        if (r.ok) { closeModal(); render(); }
+        break;
+      }
+      case "inc": {
+        const it = cartItems()[Number(el.dataset.i)];
+        const b = S.batches[it.batchId];
+        if (b && it.qty + 1 > remainingOf(b)) { toast("재고가 부족합니다", "err"); break; }
+        it.qty++; touchCart(); render();
+        break;
+      }
+      case "dec": {
+        const i = Number(el.dataset.i);
+        const cart = cartItems();
+        cart[i].qty--;
+        if (cart[i].qty <= 0) cart.splice(i, 1);
+        touchCart(); render();
+        break;
+      }
+      case "rm": cartItems().splice(Number(el.dataset.i), 1); touchCart(); render(); break;
+      case "clear":
+        if (cartItems().length && confirm("담긴 상품을 모두 비울까요?")) {
+          S.cart.items = []; touchCart(); render();
+        }
+        break;
+      case "pay": doPay(); break;
+      case "sync-now": syncNow(true); break;
+      case "save-cfg": saveConfig(); break;
+      case "copy-cfg": copyConfig(); break;
+      case "paste-cfg": pasteConfig(); break;
+      case "apply-cfg": {
+        try {
+          const c = JSON.parse(decodeURIComponent(escape(atob(document.getElementById("cfgIn").value.trim()))));
+          S.sync.url = c.u || ""; S.sync.key = c.k || ""; S.sync.storeCode = c.s || "";
+          save(false); closeModal(); render();
+          toast("설정을 적용했습니다", "ok");
+          syncNow(true);
+        } catch (e) { toast("코드를 알아볼 수 없습니다", "err"); }
+        break;
+      }
+      case "export": exportBackup(); break;
+      case "import": importBackup(); break;
+    }
+  }
+
+  // ==================================================================
+  // 시작
+  // ==================================================================
+  function boot() {
+    load();
+
+    document.getElementById("menuBtn").addEventListener("click", () => setDrawer(true));
+    document.getElementById("drawerClose").addEventListener("click", () => setDrawer(false));
+    document.getElementById("drawerScrim").addEventListener("click", () => setDrawer(false));
+    document.querySelectorAll(".drawer-item").forEach((b) =>
+      b.addEventListener("click", () => go(b.dataset.tab)));
+
+    document.body.addEventListener("click", (e) => {
+      const el = e.target.closest("[data-act]");
+      if (!el) return;
+      try { handleAction(el.dataset.act, el); }
+      catch (err) { console.error(err); toast("문제가 생겼습니다: " + err.message, "err"); }
+    });
+
+    document.getElementById("screen").addEventListener("input", (e) => {
+      if (e.target.id === "pq") {
+        const q = e.target.value.trim();
+        const list = liveProducts().filter((p) => p.name.includes(q));
+        document.getElementById("plist").innerHTML =
+          list.length ? list.map(productCard).join("") : '<div class="muted">검색 결과가 없습니다</div>';
+      }
+    });
+
+    if (memoryOnly) {
+      setTimeout(() => toast("이 브라우저에서 저장이 제한되어 있습니다. 자료가 유지되지 않을 수 있어요.", "err"), 700);
+    }
+
+    go("dot");
+
+    if (S.sync.auto && S.sync.url && S.sync.key && S.sync.storeCode) {
+      syncNow(false);
+      pollLoop();
+    }
+  }
+
+  window.__DOTAPP = {
+    boot,
+    _state: () => S,
+    _cart: () => S.cart.items,
+    _sync: () => syncNow(true),
+    _go: go,
+    _merge: mergePayload,
+    _addToCart: addToCart,
+    _remaining: remainingOf,
+  };
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
+
+  function start() {
+    try { boot(); }
+    catch (e) {
+      console.error(e);
+      document.body.innerHTML =
+        '<div style="padding:28px;font-family:sans-serif;line-height:1.7">' +
+        "<h2>앱을 시작하지 못했습니다</h2><p>아래 내용을 알려주시면 고쳐드릴게요.</p>" +
+        '<pre style="background:#f4f5fa;padding:14px;border-radius:10px;white-space:pre-wrap">' +
+        esc(e && e.stack ? e.stack : String(e)) + "</pre></div>";
+    }
+  }
+})();
+</script>
+</body>
+</html>
